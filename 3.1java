@@ -1,0 +1,96 @@
+import java.io.*;
+import java.sql.*;
+import javax.servlet.*;
+import javax.servlet.http.*;
+
+public class MainServlet extends HttpServlet {
+
+    // Database connection settings
+    private static final String JDBC_URL = "jdbc:mysql://localhost:3306/testdb";
+    private static final String JDBC_USER = "root";
+    private static final String JDBC_PASS = "password";
+
+    public void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        response.setContentType("text/html");
+        PrintWriter out = response.getWriter();
+        String action = request.getParameter("action");
+
+        try {
+            // Load MySQL driver
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            Connection con = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
+
+            // ---------------- PART A: LOGIN ----------------
+            if ("login".equals(action)) {
+                String uname = request.getParameter("username");
+                String pass = request.getParameter("password");
+
+                if (uname.equals("admin") && pass.equals("1234")) {
+                    out.println("<h2>Welcome, " + uname + "!</h2>");
+                    out.println("<a href='employee.html'>Go to Employee Records</a>");
+                } else {
+                    out.println("<h3 style='color:red;'>Invalid Credentials!</h3>");
+                }
+            }
+
+            // ---------------- PART B: EMPLOYEE RECORDS ----------------
+            else if ("employeeList".equals(action)) {
+                Statement st = con.createStatement();
+                ResultSet rs = st.executeQuery("SELECT * FROM employee");
+                out.println("<h2>Employee Records</h2>");
+                out.println("<table border='1'><tr><th>ID</th><th>Name</th><th>Salary</th></tr>");
+                while (rs.next()) {
+                    out.println("<tr><td>" + rs.getInt("EmpID") + "</td><td>"
+                            + rs.getString("Name") + "</td><td>"
+                            + rs.getDouble("Salary") + "</td></tr>");
+                }
+                out.println("</table>");
+                out.println("<form action='MainServlet' method='post'>"
+                        + "<input type='hidden' name='action' value='searchEmp'>"
+                        + "Search Employee ID: <input type='text' name='EmpID'>"
+                        + "<input type='submit' value='Search'></form>");
+            }
+
+            // Search employee by ID
+            else if ("searchEmp".equals(action)) {
+                int id = Integer.parseInt(request.getParameter("EmpID"));
+                PreparedStatement ps = con.prepareStatement("SELECT * FROM employee WHERE EmpID=?");
+                ps.setInt(1, id);
+                ResultSet rs = ps.executeQuery();
+                if (rs.next()) {
+                    out.println("<h3>Employee Found:</h3>");
+                    out.println("<p>ID: " + rs.getInt("EmpID") + "<br>Name: " 
+                        + rs.getString("Name") + "<br>Salary: " + rs.getDouble("Salary") + "</p>");
+                } else {
+                    out.println("<h3 style='color:red;'>Employee Not Found!</h3>");
+                }
+                out.println("<a href='employee.html'>Back</a>");
+            }
+
+            // ---------------- PART C: STUDENT ATTENDANCE ----------------
+            else if ("attendance".equals(action)) {
+                String sid = request.getParameter("studentId");
+                String date = request.getParameter("date");
+                String status = request.getParameter("status");
+
+                PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO attendance(StudentID, Date, Status) VALUES(?, ?, ?)");
+                ps.setString(1, sid);
+                ps.setString(2, date);
+                ps.setString(3, status);
+                int i = ps.executeUpdate();
+
+                if (i > 0)
+                    out.println("<h2>Attendance Recorded Successfully!</h2>");
+                else
+                    out.println("<h3 style='color:red;'>Failed to record attendance.</h3>");
+            }
+
+            con.close();
+        } catch (Exception e) {
+            out.println("<h3>Error: " + e.getMessage() + "</h3>");
+        }
+    }
+}
